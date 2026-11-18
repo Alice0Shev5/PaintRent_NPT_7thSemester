@@ -9,6 +9,8 @@ from sqlalchemy import (String, Enum as SQLEnum, text, ForeignKey, Numeric, Uniq
                         DateTime, Integer, Boolean)
 
 from app.db.mixins import UUIDMixin, TimestampMixin
+from app.db.mixins import ExternalUUIDMixin
+
 
 class Base(DeclarativeBase):
     pass
@@ -52,35 +54,30 @@ class OrderItemType(str, Enum):
 
 
 # MODELS
-class User(UUIDMixin, TimestampMixin, Base):
+class User(ExternalUUIDMixin, TimestampMixin, Base):
+    """
+        Проекция пользователя из AuthService.
+    """
+
     __tablename__ = "users"
 
     #id, created_at, updated_at из миксинов
-
-    email: Mapped[str] = mapped_column(String(150), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
     
     name: Mapped[str] = mapped_column(String(100))
     surname: Mapped[str] = mapped_column(String(100))
     
     role: Mapped[UserRole] = mapped_column(SQLEnum(UserRole, name="user_st"))
 
-    # is_active: Mapped[bool] = mapped_column(
-    #     Boolean, default=True, nullable=False, server_default="true"
-    # )
-    # deleted_at: Mapped[datetime | None] = mapped_column(
-    #     DateTime(timezone=True), nullable=True
-    # )
-    # is_anonymized: Mapped[bool] = mapped_column(
-    #     Boolean, default=False, nullable=False, server_default="false"
-    # )
+    is_profile_completed: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False, server_default="false"
+    )
 
     # --- Relationships ---
     client_profile: Mapped[Optional["ClientProfile"]] = relationship(
-        back_populates="user", cascade="all, delete-orphan", uselist=False
+        back_populates="user", cascade="all, delete-orphan", uselist=False, lazy="selectin",
     )
     partner_profile: Mapped[Optional["PartnerProfile"]] = relationship(
-        back_populates="user", cascade="all, delete-orphan", uselist=False
+        back_populates="user", cascade="all, delete-orphan", uselist=False, lazy="selectin",
     )
     
 

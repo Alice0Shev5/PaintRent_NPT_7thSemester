@@ -1,3 +1,4 @@
+import os, sys
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
@@ -5,11 +6,11 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from GatewayService.app.db.model import Base
-from GatewayService.app.db.connection import DATABASE_URL  
-
 from dotenv import load_dotenv
 from os import getenv
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from app.db.model import Base
 
 load_dotenv()
 

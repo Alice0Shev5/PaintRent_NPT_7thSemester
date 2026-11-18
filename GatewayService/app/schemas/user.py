@@ -1,3 +1,5 @@
+from typing import Optional
+
 from pydantic import BaseModel, EmailStr, ConfigDict, Field  # @validator
 from uuid import UUID
 from app.db.model import UserRole
@@ -18,13 +20,22 @@ class UserCreate(BaseModel):
 class UserRead(BaseModel):
     """Что мы отдаем клиенту."""
     id: UUID
-    email: EmailStr
     name: str
     surname: str
     role: UserRole
+    is_profile_completed: bool
 
     # Говорим Pydantic, что можно читать данные из ORM-объекта
     model_config = ConfigDict(from_attributes=True,
                               # Эта строчка говорит: "если поля нет в ORM-объекте, не падай, а ставь None"
                               populate_by_name=True
                               )
+
+
+class UserUpdate(BaseModel):
+    """Дозаполнение/обновление профиля — только бизнес-поля."""
+    name: str = Field(..., min_length=1, max_length=100)
+    surname: str = Field(..., min_length=1, max_length=100)
+    phone: Optional[str] = Field(None, max_length=20)
+    company_name: Optional[str] = Field(None, max_length=255)   # PARTNER
+    address: Optional[str] = Field(None, max_length=255)        # PARTNER

@@ -5,10 +5,10 @@ from sqlalchemy.orm import selectinload
 from uuid import UUID
 from typing import List
 
-from app.api.deps import get_db, require_role, CurrentUser, get_current_user
+from app.api.deps import get_db, require_role, get_current_user
 from app.db.crud.order import OrderCRUD
-from app.db.crud.cart import CartCRUD  # Импортируем CRUD корзины!
-from app.db.model import UserRole, Order, OrderStatus, OrderItem
+from app.db.crud.cart import CartCRUD
+from app.db.model import UserRole, Order, OrderStatus, OrderItem, User
 from app.schemas.order import OrderCreate, OrderRead
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/orders", tags=["Orders"])
 async def create_order(
         data: OrderCreate,
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(require_role(UserRole.CLIENT))
+        current_user: User = Depends(require_role(UserRole.CLIENT))
 ):
     """Создать заказ из корзины."""
     cart_crud = CartCRUD()
@@ -47,7 +47,7 @@ async def create_order(
 @router.get("/my", response_model=List[OrderRead])
 async def get_my_orders(
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(require_role(UserRole.CLIENT))
+        current_user: User = Depends(require_role(UserRole.CLIENT))
 ):
     """История заказов клиента."""
     stmt = (
@@ -64,7 +64,7 @@ async def get_my_orders(
 async def confirm_item(
         item_id: UUID,
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(require_role(UserRole.PARTNER))
+        current_user: User = Depends(require_role(UserRole.PARTNER))
 ):
     """Партнёр подтверждает наличие картины."""
     crud = OrderCRUD()
@@ -83,7 +83,7 @@ async def confirm_item(
 async def pay_order(
         order_id: UUID,
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(require_role(UserRole.CLIENT))
+        current_user: User = Depends(require_role(UserRole.CLIENT))
 ):
     """Клиент оплачивает заказ."""
     crud = OrderCRUD()
@@ -106,7 +106,7 @@ async def pay_order(
 async def cancel_order(
         order_id: UUID,
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(get_current_user)  # Может клиент или админ
+        current_user: User = Depends(get_current_user)  # Может клиент или админ
 ):
     """Отмена заказа."""
     crud = OrderCRUD()

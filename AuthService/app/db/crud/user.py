@@ -5,6 +5,7 @@ from app.db.model import User, RefreshToken
 from app.schemas import UserRead, UserCreate, UserUpdate
 from app.services.security import hash_password, verify_password
 
+
 async def get_user_by_id(session: AsyncSession, user_id: str) -> UserRead | None:
     result = await session.get(User, user_id)
     if result:

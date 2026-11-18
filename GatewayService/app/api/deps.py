@@ -1,78 +1,109 @@
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Callable, Awaitable
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer, HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel
-
 from app.db.connection import AsyncSessionLocal
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
 from app.core.security import decode_token
-from app.db.model import UserRole
+from app.db.crud.user import UserCRUD
+from app.db.model import User, UserRole
+from app.core.security import user_id_from_payload, role_from_payload
 
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
+# БД
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """Зависимость для получения сессии БД."""
+    """
+    Зависимость (Dependency) для получения сессии БД.
+    FastAPI вызывает её перед каждым запросом.
+    """
     async with AsyncSessionLocal() as session:
         try:
+            # Отдаем сессию в эндпоинт (код после yield выполнится только после завершения эндпоинта)
             yield session
+            # Если запрос прошел без ошибок — сохраняем изменения (коммит)
             await session.commit()
         except Exception:
             await session.rollback()
             raise
 
-
-security = HTTPBearer()
-
-
-class CurrentUser(BaseModel):
-    """
-    Pydantic-схема для данных из токена.
-    Мы НЕ используем ORM-модель User, чтобы не лезть в БД.
-    """
-    id: UUID
-    role: UserRole
+# JWT
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
-async def get_current_user(
-        credentials: HTTPAuthorizationCredentials  = Depends(security),
-) -> CurrentUser:
-    """Достает ID и роль пользователя прямо из токена."""
-    token = credentials.credentials
+async def get_token_payload(
+        creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    ) -> dict:
+    """Достает payload JWT без обращения к БД."""
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    if creds is None:
+        raise credentials_exception
+    try:
+        return decode_token(creds.credentials)
+    except Exception:
+        raise credentials_exception
+
+
+async def get_current_user_id(
+        payload: dict = Depends(get_token_payload),
+    ) -> UUID:
+    """UUID из токена"""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = decode_token(token)
-        user_id_str: str = payload.get("sub")
-        role_str: str = payload.get("role")  # Достаем роль из токена!
-
-        if user_id_str is None or role_str is None:
-            print(f"DEBUG: Missing fields in token. Payload: {payload}")
-            raise credentials_exception
-
-        return CurrentUser(
-            id=UUID(user_id_str),
-            role=UserRole(role_str)
-        )
-    except Exception as e:
-        print(f"DEBUG AUTH ERROR: {type(e).__name__} - {e}")
+        return user_id_from_payload(payload)
+    except Exception:
         raise credentials_exception
 
 
+async def get_current_role(
+        payload: dict = Depends(get_token_payload),
+) -> UserRole:
+    """Роль из токена."""
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        return UserRole(role_from_payload(payload))
+    except Exception:
+        raise credentials_exception
+
+
+# Профиль (только для эндпоинтов, где он уже должен быть)
+async def get_current_user(
+        user_id: UUID = Depends(get_current_user_id),
+        db: AsyncSession = Depends(get_db),
+) -> User:
+    """Возвращает ORM-объект User из Gateway."""
+    user = await UserCRUD().get_by_id(db, user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Профиль не заполнен. Вызовите PATCH /gateway/api/v1/users/me",
+        )
+    return user
+
 def require_role(*roles: UserRole):
     """Фабрика зависимостей: пропускает только пользователей с одной из указанных ролей."""
-
-    async def role_checker(
-            current_user: CurrentUser = Depends(get_current_user)
-    ) -> CurrentUser:
+    async def _checker(
+            current_user: User = Depends(get_current_user)
+    ) -> User:
         if current_user.role not in roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You don't have permission to perform this action"
             )
         return current_user
+    return _checker
 
-    return role_checker
+

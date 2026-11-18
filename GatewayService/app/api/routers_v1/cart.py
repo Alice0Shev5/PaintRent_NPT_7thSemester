@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
-from app.api.deps import get_db, require_role, CurrentUser
+from app.api.deps import get_db, require_role
 from app.db.crud.cart import CartCRUD
-from app.db.model import UserRole, Painting, PaintingStatus
+from app.db.model import UserRole, Painting, PaintingStatus, User
 from app.schemas.cart import CartRead
 
 router = APIRouter(prefix="/cart", tags=["Cart"])
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/cart", tags=["Cart"])
 @router.get("/", response_model=CartRead)
 async def get_my_cart(
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(require_role(UserRole.CLIENT))
+        current_user: User = Depends(require_role(UserRole.CLIENT))
 ):
     """Посмотреть свою корзину."""
     crud = CartCRUD()
@@ -25,7 +25,7 @@ async def get_my_cart(
 async def add_to_cart(
         painting_id: UUID,
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(require_role(UserRole.CLIENT))
+        current_user: User = Depends(require_role(UserRole.CLIENT))
 ):
     """Добавить картину в корзину (только если она доступна)."""
     # 1. Проверяем картину
@@ -56,7 +56,7 @@ async def add_to_cart(
 async def remove_from_cart(
         painting_id: UUID,
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(require_role(UserRole.CLIENT))
+        current_user: User = Depends(require_role(UserRole.CLIENT))
 ):
     """Убрать картину из корзины."""
     crud = CartCRUD()
@@ -71,7 +71,7 @@ async def remove_from_cart(
 @router.delete("/", status_code=status.HTTP_204_NO_CONTENT)
 async def clear_cart(
         db: AsyncSession = Depends(get_db),
-        current_user: CurrentUser = Depends(require_role(UserRole.CLIENT))
+        current_user: User = Depends(require_role(UserRole.CLIENT))
 ):
     """Очистить корзину."""
     crud = CartCRUD()

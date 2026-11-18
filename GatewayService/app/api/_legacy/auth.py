@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db, get_current_user
-from app.core.security import hash_password, verify_password, create_access_token
+from app.api._legacy.security_legacy import hash_password, verify_password, create_access_token
 from app.db.crud.user import UserCRUD
 from app.db.model import User
 from app.schemas.user import UserCreate, UserRead
@@ -41,14 +41,14 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
 async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
     """Логин. Возвращает JWT."""
     crud = UserCRUD()
-    user = await crud.get_by_email(db, form_data.username)  # Swagger шлет email в поле username
+    user = await crud.get_by_email(db, form_data.username)
 
     if not user or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     token = create_access_token(
         subject=str(user.id),
-        role=user.role.value  # <--- ВОТ ЭТО ГЛАВНОЕ
+        role=user.role.value
     )
     return {"access_token": token, "token_type": "bearer"}
 

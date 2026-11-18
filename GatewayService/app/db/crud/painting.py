@@ -72,6 +72,9 @@ class PaintingCRUD(BaseCRUD[Painting]):
         return painting
 
 
+
+
+
     async def get_by_partner(
         self,
         db: AsyncSession,

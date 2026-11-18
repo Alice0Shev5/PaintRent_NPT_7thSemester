@@ -7,6 +7,7 @@ from sqlalchemy import select, update, delete
 from app.db.model import RefreshToken
 from app.schemas import RefreshTokenRead, RefreshTokenCreate, RefreshTokenUpdate
 
+
 async def get_refresh_token_by_id(session: AsyncSession, token_id: str) -> RefreshTokenRead | None:
     result = await session.get(RefreshToken, token_id)
     if result:

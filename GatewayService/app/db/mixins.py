@@ -18,6 +18,17 @@ class UUIDMixin:
     )
 
 
+class ExternalUUIDMixin:
+    """
+    Для проекций сущностей из других сервисов (например, User из AuthService).
+    id НЕ генерируется локально — задаётся явно при создании.
+    """
+    id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        # никаких default / server_default — id приходит извне
+    )
+
 class TimestampMixin:
     """Добавляет created_at и updated_at с server_default."""
     created_at: Mapped[datetime] = mapped_column(

@@ -37,7 +37,8 @@ async def signup(
 
         return TokensPair(
             access_token=create_access_token(str(user.id), user.role), 
-            refresh_token=raw_refresh_token
+            refresh_token=raw_refresh_token,
+            user_id=user.id,
         )
     else:
         raise HTTPException(
@@ -68,8 +69,9 @@ async def login(
     )
 
     return TokensPair(
-        access_token=create_access_token(user.id, user.role),
-        refresh_token=raw_refresh_token
+        access_token=create_access_token(str(user.id), user.role),
+        refresh_token=raw_refresh_token,
+        user_id=user.id,
     )
 
 @router.post("/refresh", response_model=TokensPair, status_code=status.HTTP_200_OK)
@@ -112,6 +114,7 @@ async def refresh(
         await crud.delete_old_refresh_tokens(db, get_settings().refresh_token_ttl_days * 3)
         return TokensPair(
             access_token=create_access_token(str(user.id), user.role),
-            refresh_token=new_raw_refresh_token
+            refresh_token=new_raw_refresh_token,
+            user_id=user.id,
         )    
     
