@@ -4,11 +4,12 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.connection import AsyncSessionLocal
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
 from app.core.security import decode_token
 from app.db.crud.user import UserCRUD
 from app.db.model import User, UserRole
 from app.core.security import user_id_from_payload, role_from_payload
+from app.clients.recommendation_client import RecommendationClient
+
 
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -105,5 +106,13 @@ def require_role(*roles: UserRole):
             )
         return current_user
     return _checker
+
+
+async def get_recommendation_client():
+    client = RecommendationClient()
+    try:
+        yield client
+    finally:
+        await client.close()
 
 

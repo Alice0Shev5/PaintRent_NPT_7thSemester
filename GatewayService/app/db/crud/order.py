@@ -142,6 +142,29 @@ class OrderCRUD(BaseCRUD[Order]):
 
         return item
 
+
+    async def get_partner_paintings_map(
+            self,
+            db: AsyncSession,
+            order_id: UUID
+    ) -> dict[str, list[str]]:
+        """
+        Возвращает словарь: partner_id -> список названий картин в заказе.
+        Нужно для уведомлений партнёрам (один партнёр — одно уведомление).
+        """
+        order = await self.get_with_items(db, order_id)
+        if not order:
+            return {}
+
+        partner_paintings: dict[str, list[str]] = {}
+        for item in order.items:
+            if item.painting is None:
+                continue
+            pid = str(item.painting.partner_id)
+            partner_paintings.setdefault(pid, []).append(item.painting.title)
+        return partner_paintings
+
+
     async def update_status(self, db: AsyncSession, order_id: UUID, new_status: OrderStatus):
         """Меняет статус заказа. При отмене — возвращает картины в продажу."""
         stmt = (

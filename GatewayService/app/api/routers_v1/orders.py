@@ -11,6 +11,8 @@ from app.db.crud.cart import CartCRUD
 from app.db.model import UserRole, Order, OrderStatus, OrderItem, User
 from app.schemas.order import OrderCreate, OrderRead
 
+from app.core.rabbit import publish_notification
+
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
 
@@ -41,6 +43,27 @@ async def create_order(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+    # 3.1. Клиенту
+    partner_paintings = await order_crud.get_partner_paintings_map(db, order.id)
+
+    await publish_notification(
+        user_id=str(current_user.id),
+        message=(
+            f"Ваш заказ №{str(order.id)[:8]} успешно создан. "
+            f"Сумма: {order.total_price} ₽. Ожидайте подтверждения от партнёров."
+        )
+    )
+
+    # 3.2. Партнёрам (по одному уведомлению на партнёра)
+    for partner_id, titles in partner_paintings.items():
+        await publish_notification(
+            user_id=partner_id,
+            message=(
+                f"На ваши картины ({', '.join(titles)}) оформлен заказ "
+                f"№{str(order.id)[:8]}. Пожалуйста, подтвердите их наличие."
+            )
+        )
+
     return order
 
 
@@ -50,14 +73,8 @@ async def get_my_orders(
         current_user: User = Depends(require_role(UserRole.CLIENT))
 ):
     """История заказов клиента."""
-    stmt = (
-        select(Order)
-        .where(Order.customer_id == current_user.id)
-        .options(selectinload(Order.items).selectinload(OrderItem.painting))
-        .order_by(Order.created_at.desc())
-    )
-    result = await db.execute(stmt)
-    return list(result.scalars().all())
+    crud = OrderCRUD()
+    return await crud.get_by_customer(db, current_user.id)
 
 
 @router.patch("/items/{item_id}/confirm", status_code=status.HTTP_200_OK)
@@ -75,6 +92,28 @@ async def confirm_item(
 
     if not item:
         raise HTTPException(status_code=404, detail="Order item not found")
+
+    order = item.order
+    painting_title = item.painting.title if item.painting else "картина"
+
+    # Уведомление клиенту: партнёр подтвердил позицию
+    await publish_notification(
+        user_id=str(order.customer_id),
+        message=(
+            f"Партнёр подтвердил наличие картины «{painting_title}» "
+            f"в заказе №{str(order.id)[:8]}."
+        )
+    )
+
+    # Если заказ стал CONFIRMED — отдельное уведомление
+    if order.status == OrderStatus.CONFIRMED:
+        await publish_notification(
+            user_id=str(order.customer_id),
+            message=(
+                f"Все картины в заказе №{str(order.id)[:8]} подтверждены. "
+                f"Заказ готов к оплате."
+            )
+        )
 
     return {"message": "Item confirmed", "item_id": item.id}
 
@@ -96,6 +135,17 @@ async def pay_order(
         raise HTTPException(
             status_code=400,
             detail="Cannot pay. Wait for all partners to confirm items."
+        )
+
+    # Уведомление партнёрам, что заказ оплачен
+    partner_paintings = await crud.get_partner_paintings_map(db, order_id)
+    for partner_id, titles in partner_paintings.items():
+        await publish_notification(
+            user_id=partner_id,
+            message=(
+                f"Заказ №{str(order_id)[:8]} оплачен клиентом. "
+                f"Можно передавать картины: {', '.join(titles)}."
+            )
         )
 
     updated_order = await crud.update_status(db, order_id, OrderStatus.PAID)
@@ -122,5 +172,24 @@ async def cancel_order(
     if order.status == OrderStatus.PAID:
         raise HTTPException(400, "Cannot cancel already paid order")
 
+    partner_paintings = await crud.get_partner_paintings_map(db, order_id)
+
     updated_order = await crud.update_status(db, order_id, OrderStatus.CANCELED)
+
+    # Уведомления партнёрам об отмене
+    for partner_id, titles in partner_paintings.items():
+        await publish_notification(
+            user_id=partner_id,
+            message=(
+                f"Заказ №{str(order_id)[:8]} отменён клиентом. "
+                f"Картины снова доступны: {', '.join(titles)}."
+            )
+        )
+
+    # Уведомление клиенту (подтверждение отмены)
+    await publish_notification(
+        user_id=str(order.customer_id),
+        message=f"Ваш заказ №{str(order_id)[:8]} отменён."
+    )
+
     return updated_order

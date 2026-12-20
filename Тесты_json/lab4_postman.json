@@ -1,0 +1,172 @@
+{
+  "info": {
+    "name": "Lab4 - PaintRent (Ready)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Login CLIENT1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "if(data.access_token) {",
+              "  pm.environment.set('clientToken', data.access_token);",
+              "  console.log('clientToken saved:', data.access_token.substring(0,20)+'...');",
+              "} else {",
+              "  console.error('No access_token in response');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"client1@example.com\",\n  \"password\": \"qwerty123\"\n}"
+        },
+        "url": {
+          "raw": "{{authUrl}}/auth/login",
+          "host": ["{{authUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "2. Login PARTNER1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "if(data.access_token) {",
+              "  pm.environment.set('partnerToken', data.access_token);",
+              "  console.log('partnerToken saved:', data.access_token.substring(0,20)+'...');",
+              "} else {",
+              "  console.error('No access_token in response');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"partner1@example.com\",\n  \"password\": \"partner1\"\n}"
+        },
+        "url": {
+          "raw": "{{authUrl}}/auth/login",
+          "host": ["{{authUrl}}"],
+          "path": ["auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "3. Partner: My Paintings (get painting ID)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "if(Array.isArray(data) && data.length > 0) {",
+              "  pm.environment.set('paintingId', data[0].id);",
+              "  console.log('paintingId saved:', data[0].id, '| title:', data[0].title);",
+              "} else {",
+              "  console.error('No paintings found');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{partnerToken}}" }],
+        "url": {
+          "raw": "{{gatewayUrl}}/gateway/paintings/my",
+          "host": ["{{gatewayUrl}}"],
+          "path": ["gateway", "paintings", "my"]
+        }
+      }
+    },
+    {
+      "name": "4. Client1: Add painting to cart",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+        "url": {
+          "raw": "{{gatewayUrl}}/gateway/cart/items/{{paintingId}}",
+          "host": ["{{gatewayUrl}}"],
+          "path": ["gateway", "cart", "items", "{{paintingId}}"]
+        }
+      }
+    },
+    {
+      "name": "5. Client1: Create order (TRIGGER NOTIFICATIONS)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "if(data.id) {",
+              "  pm.environment.set('orderId', data.id);",
+              "  if(data.items && data.items.length > 0) {",
+              "    pm.environment.set('itemId', data.items[0].id);",
+              "  }",
+              "  console.log('orderId:', data.id, '| itemId:', data.items?.[0]?.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{clientToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"RENT\"\n}"
+        },
+        "url": {
+          "raw": "{{gatewayUrl}}/gateway/orders/",
+          "host": ["{{gatewayUrl}}"],
+          "path": ["gateway", "orders", ""]
+        }
+      }
+    },
+    {
+      "name": "6. Partner: Confirm item (optional)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{partnerToken}}" }],
+        "url": {
+          "raw": "{{gatewayUrl}}/gateway/orders/items/{{itemId}}/confirm",
+          "host": ["{{gatewayUrl}}"],
+          "path": ["gateway", "orders", "items", "{{itemId}}", "confirm"]
+        }
+      }
+    },
+    {
+      "name": "7. Client1: Pay order (optional)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{clientToken}}" }],
+        "url": {
+          "raw": "{{gatewayUrl}}/gateway/orders/{{orderId}}/pay",
+          "host": ["{{gatewayUrl}}"],
+          "path": ["gateway", "orders", "{{orderId}}", "pay"]
+        }
+      }
+    }
+  ]
+}

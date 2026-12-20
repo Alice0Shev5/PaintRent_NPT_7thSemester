@@ -16,7 +16,7 @@ app = FastAPI(
     openapi_url="/gateway/openapi.json",
 )
 
-app.include_router(users_router, prefix="/user")
+app.include_router(users_router, prefix="/gateway")
 app.include_router(paintings_router, prefix="/gateway")
 app.include_router(admin_router, prefix="/gateway")
 app.include_router(orders_router, prefix="/gateway")

@@ -1,0 +1,5 @@
+{
+  "client_id": "test",
+  "candidate_painting_ids": ["a", "b", "c"],
+  "limit": 2
+}

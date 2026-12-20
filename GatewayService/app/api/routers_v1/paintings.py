@@ -4,11 +4,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_db, require_role
+from app.api.deps import get_db, require_role, get_current_user, get_recommendation_client
 from app.db.crud import PaintingCRUD
 from app.db.crud.painting import painting_list
 from app.db.model import Painting, UserRole, User
 from app.schemas.painting import PaintingRead, PaintingCreate, PaintingUpdate
+from app.clients.recommendation_client import RecommendationClient
 
 router = APIRouter(prefix="/paintings", tags=["Paintings"])
 
@@ -37,6 +38,41 @@ def require_owner_or_admin(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your painting")
     return painting
 
+
+# ----- Система рекомендаций проходит через gRPC ------
+@router.get("/recommendations", response_model=list[PaintingRead])
+async def get_recommendations(
+    limit: int = 5,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    rec_client: RecommendationClient = Depends(get_recommendation_client),
+):
+    """Рекомендации картин для текущего клиента (через gRPC-сервис)."""
+    crud = PaintingCRUD()
+
+    # 1) История: id + авторы купленных картин
+    purchased_ids, purchased_authors = await crud.get_purchased_ids_and_authors(
+        db, current_user.id,
+    )
+
+    # 2) Кандидаты: id + авторы
+    candidates = await crud.get_candidates_with_authors(db, limit=50)
+
+    # 3) gRPC-вызов — передаём и id, и авторов
+    try:
+        rec_response = await rec_client.get_recommendations(
+            client_id=str(current_user.id),
+            purchased_painting_ids=[str(i) for i in purchased_ids],
+            purchased_authors=purchased_authors,
+            candidates=[(str(cid), author) for cid, author in candidates],
+            limit=limit,
+        )
+    except Exception as e:
+        raise HTTPException(503, f"Recommendation service unavailable: {e}")
+
+    # 4) Достаём рекомендованные картины из своей БД
+    recommended_ids = [UUID(item.painting_id) for item in rec_response.items]
+    return await crud.get_by_ids(db, recommended_ids)
 
 # ---------- Публичные запросы ------------
 # Публичный каталог (не требует токена)
@@ -99,3 +135,5 @@ async def delete_painting(painting: Painting = Depends(require_owner_or_admin),
     """Удалить картину (только владелец или ADMIN)."""
     await painting_crud.delete(db, painting)
     return None
+
+

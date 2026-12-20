@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package recommendation;
+
+service RecommendationService {
+  rpc GetRecommendations (RecommendationRequest) returns (RecommendationResponse);
+}
+
+message RecommendationRequest {
+  string client_id = 1;
+  repeated string purchased_painting_ids = 2;
+  repeated CandidatePainting candidates = 3;
+  repeated string purchased_authors = 4;       // авторы купленных картин
+  int32 limit = 5;
+}
+
+
+message CandidatePainting {
+  string painting_id = 1;
+  string author = 2;
+}
+
+message RecommendationResponse {
+  repeated RecommendedPainting items = 1;
+  string strategy = 2;
+}
+
+message RecommendedPainting {
+  string painting_id = 1;
+  double score = 2;
+  string reason = 3;
+}
