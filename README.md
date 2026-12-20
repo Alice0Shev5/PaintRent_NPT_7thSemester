@@ -24,11 +24,3 @@
 2. Настройте переменные окружения (создайте .env файлы для сервисов при необходимости).
 3. Запустите сервисы через Docker:bash
 docker-compose up --build -d
-Используйте код с осторожностью.
-4. Для проверки эндпоинтов импортируйте коллекцию Тесты_json/PaintRent API.postman_collection.json в Postman.
-
-После создания `README.md` добавьте его в `main`:
-```powershell
-git add README.md
-git commit -m "Add README.md"
-git push
