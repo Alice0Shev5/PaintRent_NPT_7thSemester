@@ -1,3 +1,5 @@
+<img width="907" height="125" alt="image" src="https://github.com/user-attachments/assets/deae7ae2-32a5-4c05-a6f8-d175a2ec1680" />
+
 # PaintRent — Сервис аренды картин
 
 Микросервисное бэкенд-приложение для платформы аренды картин.
